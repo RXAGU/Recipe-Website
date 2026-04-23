@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!--
+
+index.html - Login and Registration Page
+This is the entry point of the RecipeRecommendo application.
+Users can either log in to an existing account or register a
+new account. On successful login, a JWT token is stored in
+sessionStorage and the user is redirected to the dashboard.
+On successful registration, the user is redirected to the
+profile setup page to set dietary preferences and allergies.
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RecipeRecommendo – Personalised Recipe Recommendations</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
+    .auth-wrap { display: flex; width: 100%; max-width: 900px; min-height: 560px; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+    .auth-hero {
+      flex: 1; background: linear-gradient(135deg, #130800 0%, #1f0e00 50%, #130800 100%);
+      padding: 3rem; display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; overflow: hidden;
+    }
+    .auth-hero::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 30% 50%, rgba(255,107,43,0.12) 0%, transparent 60%);
+    }
+    .hero-title { position: relative; }
+    .hero-title h1 { font-size: 2.4rem; color: var(--accent); line-height: 1.2; margin-bottom: 1rem; font-size:2.2rem; }
+    .hero-title p { color: var(--text2); line-height: 1.7; font-size: 0.95rem; }
+    .hero-features { position: relative; display: flex; flex-direction: column; gap: 12px; }
+    .feature { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; color: var(--text2); }
+    .feature-icon { width: 32px; height: 32px; background: rgba(255,107,43,0.1); border: 1px solid rgba(255,107,43,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+    .auth-form-wrap { flex: 1; background: var(--card); padding: 2.5rem; display: flex; flex-direction: column; }
+    .tabs { display: flex; gap: 4px; background: var(--bg3); border-radius: 10px; padding: 4px; margin-bottom: 2rem; }
+    .tab { flex: 1; padding: 8px; border-radius: 8px; border: none; background: none; color: var(--text2); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+    .tab.active { background: var(--accent); color: #0f0f0f; }
+    .form-section { display: none; flex: 1; flex-direction: column; }
+    .form-section.active { display: flex; }
+    .form-section h2 { font-size: 1.5rem; margin-bottom: 0.3rem; }
+    .form-section p { color: var(--text2); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    @media (max-width: 640px) { .auth-hero { display: none; } .auth-wrap { max-width: 420px; } }
+  </style>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-hero">
+      <div class="hero-title">
+        <h1>🍽️ RecipeRecommendo</h1>
+        <p>Personalised recipe recommendations tailored to your dietary preferences, allergies, and available ingredients.</p>
+      </div>
+      <div class="hero-features">
+        <div class="feature"><div class="feature-icon" style="font-size:0.9rem;font-weight:700;color:var(--accent)">01</div><span>Safe allergen filtering — never see recipes with your allergens</span></div>
+        <div class="feature"><div class="feature-icon" style="font-size:0.9rem;font-weight:700;color:var(--accent)">02</div><span>Dietary preferences — vegetarian, vegan, gluten-free and more</span></div>
+        <div class="feature"><div class="feature-icon" style="font-size:0.9rem;font-weight:700;color:var(--accent)">03</div><span>Search by ingredients you already have at home</span></div>
+        <div class="feature"><div class="feature-icon" style="font-size:0.9rem;font-weight:700;color:var(--accent)">04</div><span>Save your favourite recipes for quick access</span></div>
+      </div>
+    </div>
+
+    <div class="auth-form-wrap">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('login')">Login</button>
+        <button class="tab" onclick="switchTab('register')">Sign Up</button>
+      </div>
+
+      <!-- LOGIN -->
+      <div class="form-section active" id="form-login">
+        <h2>Welcome back</h2>
+        <p>Log in to see your personalised recommendations</p>
+        <div id="alert-login" class="alert"></div>
+        <div class="input-group"><label>Email</label><input type="email" id="login-email" placeholder="you@email.com"></div>
+        <div class="input-group"><label>Password</label><input type="password" id="login-password" placeholder="••••••••"></div>
+        <button class="btn btn-primary btn-full" onclick="doLogin()" style="margin-top:auto">Log In</button>
+      </div>
+
+      <!-- REGISTER -->
+      <div class="form-section" id="form-register">
+        <h2>Create account</h2>
+        <p>Sign up to get personalised recipe recommendations</p>
+        <div id="alert-register" class="alert"></div>
+        <div class="input-group"><label>Full Name</label><input type="text" id="reg-name" placeholder="Reuben Agu"></div>
+        <div class="input-group"><label>Email</label><input type="email" id="reg-email" placeholder="you@email.com"></div>
+        <div class="input-group"><label>Password</label><input type="password" id="reg-password" placeholder="Min. 8 characters"></div>
+        <button class="btn btn-primary btn-full" onclick="doRegister()" style="margin-top:auto">Create Account</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (API.isLoggedIn()) window.location.href = '/dashboard';
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'login')));
+      document.getElementById('form-login').classList.toggle('active', tab === 'login');
+      document.getElementById('form-register').classList.toggle('active', tab === 'register');
+    }
+
+    async function doLogin() {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      try {
+        const data = await API.post('/auth/login', { email, password });
+        API.setAuth(data.token, data.user);
+        window.location.href = '/dashboard';
+      } catch (e) { showAlert('alert-login', e.message); }
+    }
+
+    async function doRegister() {
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      try {
+        const data = await API.post('/auth/register', { name, email, password });
+        API.setAuth(data.token, data.user);
+        window.location.href = '/profile';
+      } catch (e) { showAlert('alert-register', e.message); }
+    }
+
+    // Enter key support
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (document.getElementById('form-login').classList.contains('active')) doLogin();
+        else doRegister();
+      }
+    });
+  </script>
+</body>
+</html>

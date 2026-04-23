@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<!--
+
+nutrition.html - Daily Nutrition Tracker Page
+Allows users to log meals and track their daily nutritional
+intake. Displays four macro progress bars:
+- Calories (goal: 2000 kcal)
+- Protein  (goal: 150g)
+- Carbohydrates (goal: 250g)
+- Fat (goal: 65g)
+Also displays a 7-day calorie history bar chart built from data stored in the nutrition_log SQLite table.
+Since TheMealDB does not provide nutritional data, estimated values are used based on recipe category (e.g. Chicken meals are estimated at ~320 kcal, 35g protein per serving).
+Data is stored via POST /api/nutrition and retrieved via GET /api/nutrition/today and GET /api/nutrition/week.
+Requires: valid JWT token in sessionStorage
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nutrition Tracker – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .macro-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 2rem; }
+    .macro-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center; }
+    .macro-val { font-size: 1.8rem; font-weight: 700; font-family: 'Playfair Display', serif; }
+    .macro-lbl { font-size: 0.75rem; color: var(--text2); margin-top: 4px; }
+    .macro-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; overflow: hidden; }
+    .macro-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+    .log-item { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+    .log-item-info { display: flex; align-items: center; gap: 10px; }
+    .log-macros { display: flex; gap: 12px; font-size: 0.8rem; color: var(--text2); }
+    .week-bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; margin-top: 1rem; }
+    .week-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .week-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); opacity: 0.7; min-height: 4px; transition: height 0.5s; }
+    .week-bar-label { font-size: 0.7rem; color: var(--text2); }
+    .week-bar-val { font-size: 0.7rem; color: var(--text); }
+    @media(max-width:600px) { .macro-grid { grid-template-columns: repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Nutrition Tracker</h1>
+      <p>Track your daily calorie and macronutrient intake</p>
+    </div>
+
+    <div id="alert-nutr" class="alert"></div>
+
+    <!-- Daily goals -->
+    <div class="section">
+      <div class="section-title">Today's Intake</div>
+      <div class="macro-grid">
+        <div class="macro-card">
+          <div class="macro-val" id="cal-val" style="color:var(--accent)">0</div>
+          <div class="macro-lbl">Calories</div>
+          <div class="macro-bar"><div class="macro-bar-fill" id="cal-bar" style="background:var(--accent);width:0%"></div></div>
+          <div style="font-size:0.7rem;color:var(--text3);margin-top:4px">Goal: 2000 kcal</div>
+        </div>
+        <div class="macro-card">
+          <div class="macro-val" id="prot-val" style="color:#4caf7d">0g</div>
+          <div class="macro-lbl">Protein</div>
+          <div class="macro-bar"><div class="macro-bar-fill" id="prot-bar" style="background:#4caf7d;width:0%"></div></div>
+          <div style="font-size:0.7rem;color:var(--text3);margin-top:4px">Goal: 150g</div>
+        </div>
+        <div class="macro-card">
+          <div class="macro-val" id="carb-val" style="color:#4472C4">0g</div>
+          <div class="macro-lbl">Carbs</div>
+          <div class="macro-bar"><div class="macro-bar-fill" id="carb-bar" style="background:#4472C4;width:0%"></div></div>
+          <div style="font-size:0.7rem;color:var(--text3);margin-top:4px">Goal: 250g</div>
+        </div>
+        <div class="macro-card">
+          <div class="macro-val" id="fat-val" style="color:#e8b84b">0g</div>
+          <div class="macro-lbl">Fat</div>
+          <div class="macro-bar"><div class="macro-bar-fill" id="fat-bar" style="background:#e8b84b;width:0%"></div></div>
+          <div style="font-size:0.7rem;color:var(--text3);margin-top:4px">Goal: 65g</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log a meal -->
+    <div class="section">
+      <div class="section-title">Log a Meal</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <input type="text" id="log-search" placeholder="Search for a recipe to log..." style="flex:1;min-width:200px">
+          <button class="btn btn-primary btn-sm" onclick="searchToLog()">Search</button>
+        </div>
+        <div id="log-results" style="margin-top:1rem;display:flex;flex-direction:column;gap:6px;max-height:250px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <!-- Today's log -->
+    <div class="section">
+      <div class="section-title">Today's Food Log</div>
+      <div id="today-log" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div id="empty-log" class="empty-state" style="display:none">
+        <div class="icon">📊</div>
+        <h3>Nothing logged today</h3>
+        <p>Search for a recipe above to log your meals</p>
+      </div>
+    </div>
+
+    <!-- Weekly chart -->
+    <div class="section">
+      <div class="section-title">7-Day Calorie History</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
+        <div class="week-bars" id="week-bars"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth(); initNav();
+
+    async function loadToday() {
+      try {
+        const data = await API.get('/nutrition/today');
+        const t = data.totals;
+        document.getElementById('cal-val').textContent = t.calories;
+        document.getElementById('prot-val').textContent = t.protein + 'g';
+        document.getElementById('carb-val').textContent = t.carbs + 'g';
+        document.getElementById('fat-val').textContent = t.fat + 'g';
+        document.getElementById('cal-bar').style.width = Math.min(100, (t.calories/2000)*100) + '%';
+        document.getElementById('prot-bar').style.width = Math.min(100, (t.protein/150)*100) + '%';
+        document.getElementById('carb-bar').style.width = Math.min(100, (t.carbs/250)*100) + '%';
+        document.getElementById('fat-bar').style.width = Math.min(100, (t.fat/65)*100) + '%';
+
+        const logs = data.logs;
+        if (logs.length === 0) {
+          document.getElementById('today-log').innerHTML = '';
+          document.getElementById('empty-log').style.display = 'block';
+        } else {
+          document.getElementById('empty-log').style.display = 'none';
+          document.getElementById('today-log').innerHTML = logs.map(l => `
+            <div class="log-item">
+              <div class="log-item-info">
+                <div style="width:36px;height:36px;background:var(--bg3);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem">🍽️</div>
+                <div>
+                  <div style="font-size:0.9rem;font-weight:500">${l.meal_name}</div>
+                  <div style="font-size:0.75rem;color:var(--text2)">${new Date(l.logged_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</div>
+                </div>
+              </div>
+              <div class="log-macros">
+                <span><strong style="color:var(--accent)">${l.calories}</strong> kcal</span>
+                <span><strong style="color:#4caf7d">${l.protein}g</strong> protein</span>
+                <span><strong style="color:#4472C4">${l.carbs}g</strong> carbs</span>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="removeLog(${l.id})">✕</button>
+            </div>`).join('');
+        }
+      } catch(e) { showAlert('alert-nutr', e.message); }
+    }
+
+    async function loadWeek() {
+      try {
+        const data = await API.get('/nutrition/week');
+        const logs = data.logs;
+        const maxCal = Math.max(...logs.map(l => l.calories), 500);
+        const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        const today = new Date();
+        const weekData = Array.from({length:7}, (_, i) => {
+          const d = new Date(today); d.setDate(d.getDate() - (6-i));
+          const dateStr = d.toISOString().split('T')[0];
+          const log = logs.find(l => l.date === dateStr);
+          return { label: days[d.getDay()===0?6:d.getDay()-1], calories: log ? log.calories : 0, dateStr };
+        });
+        document.getElementById('week-bars').innerHTML = weekData.map(d => `
+          <div class="week-bar-wrap">
+            <div class="week-bar-val">${d.calories > 0 ? d.calories : ''}</div>
+            <div class="week-bar" style="height:${Math.max(4,(d.calories/maxCal)*100)}px"></div>
+            <div class="week-bar-label">${d.label}</div>
+          </div>`).join('');
+      } catch(e) {}
+    }
+
+    async function searchToLog() {
+      const q = document.getElementById('log-search').value.trim();
+      if (!q) return;
+      try {
+        const data = await API.get(`/recipes/search?q=${encodeURIComponent(q)}`);
+        const meals = data.meals || [];
+        const estimates = (await API.get('/nutrition/estimates')).estimates;
+        document.getElementById('log-results').innerHTML = meals.slice(0,6).map(m => {
+          const est = estimates[m.strCategory] || estimates['default'];
+          return `<div style="display:flex;align-items:center;gap:10px;background:var(--bg3);border-radius:8px;padding:8px;cursor:pointer" onclick="logMeal('${m.idMeal}','${m.strMeal.replace(/'/g,"\\'")}','${m.strCategory||''}',${est.calories},${est.protein},${est.carbs},${est.fat})">
+            <img src="${m.strMealThumb}" style="width:40px;height:40px;border-radius:6px;object-fit:cover">
+            <div style="flex:1"><div style="font-size:0.85rem">${m.strMeal}</div><div style="font-size:0.75rem;color:var(--text2)">~${est.calories} kcal · ${est.protein}g protein</div></div>
+            <button class="btn btn-primary btn-sm">Log</button>
+          </div>`;
+        }).join('') || '<p style="color:var(--text2);font-size:0.85rem;text-align:center">No results</p>';
+      } catch(e) { showAlert('alert-nutr', e.message); }
+    }
+
+    async function logMeal(mealId, mealName, category, calories, protein, carbs, fat) {
+      try {
+        await API.post('/nutrition', { mealId, mealName, category, calories, protein, carbs, fat });
+        showAlert('alert-nutr', `✅ ${mealName} logged!`, 'success');
+        document.getElementById('log-results').innerHTML = '';
+        document.getElementById('log-search').value = '';
+        loadToday(); loadWeek();
+      } catch(e) { showAlert('alert-nutr', e.message); }
+    }
+
+    async function removeLog(id) {
+      try { await API.delete(`/nutrition/${id}`); loadToday(); loadWeek(); } catch(e) {}
+    }
+
+    document.getElementById('log-search').addEventListener('keydown', e => { if(e.key==='Enter') searchToLog(); });
+    loadToday(); loadWeek();
+  </script>
+</body>
+</html>

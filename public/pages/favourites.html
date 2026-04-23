@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!--
+favourites.html - Saved Favourites Page
+Displays all recipes the current user has saved to their
+favourites list. Each saved recipe shows the image, name,
+category, and date it was saved.
+Users can remove recipes from favourites using the Remove button.
+Saved recipe data (name, image, category) is stored in the SQLite database so the page loads without extra API calls.
+Requires: valid JWT token in sessionStorage.
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Favourites – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>❤️ My Favourites</h1>
+      <p>All the recipes you've saved in one place</p>
+    </div>
+
+    <div id="spinner" class="spinner"><div class="spinner-icon"></div>Loading favourites...</div>
+    <div id="fav-count" style="margin-bottom:1rem;color:var(--text2);font-size:0.9rem;display:none"></div>
+    <div id="fav-grid" class="recipe-grid"></div>
+    <div id="empty" class="empty-state" style="display:none">
+      <div class="icon">❤️</div>
+      <h3>No favourites yet</h3>
+      <p>Start exploring recipes and save the ones you love!</p>
+      <a href="/search" class="btn btn-primary" style="margin-top:1rem">Browse Recipes</a>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    initNav();
+
+    async function loadFavourites() {
+      setLoading('spinner', true);
+      try {
+        const data = await API.get('/favourites');
+        setLoading('spinner', false);
+        const favs = data.favourites || [];
+
+        if (favs.length === 0) { document.getElementById('empty').style.display = 'block'; return; }
+
+        document.getElementById('fav-count').textContent = `${favs.length} saved recipe${favs.length !== 1 ? 's' : ''}`;
+        document.getElementById('fav-count').style.display = 'block';
+
+        document.getElementById('fav-grid').innerHTML = favs.map(f => `
+          <div class="recipe-card">
+            <img src="${f.meal_thumb || ''}" alt="${f.meal_name}" loading="lazy" onclick="window.location.href='/recipe/${f.meal_id}'">
+            <div class="recipe-card-body">
+              <div class="recipe-card-title" onclick="window.location.href='/recipe/${f.meal_id}'" style="cursor:pointer">${f.meal_name}</div>
+              <div class="recipe-card-meta">
+                ${f.meal_category ? `<span class="tag accent">${f.meal_category}</span>` : ''}
+                <span class="tag">${new Date(f.added_at).toLocaleDateString('en-GB')}</span>
+              </div>
+              <div class="recipe-card-actions">
+                <button class="btn btn-secondary btn-sm" style="flex:1" onclick="window.location.href='/recipe/${f.meal_id}'">View Recipe</button>
+                <button class="btn btn-danger btn-sm" onclick="removeFav('${f.meal_id}', this)" title="Remove">Remove</button>
+              </div>
+            </div>
+          </div>`).join('');
+      } catch(e) {
+        setLoading('spinner', false);
+        document.getElementById('fav-grid').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+      }
+    }
+
+    async function removeFav(mealId, btn) {
+      try {
+        await API.delete(`/favourites/${mealId}`);
+        btn.closest('.recipe-card').remove();
+        const remaining = document.querySelectorAll('.recipe-card').length;
+        if (remaining === 0) document.getElementById('empty').style.display = 'block';
+        document.getElementById('fav-count').textContent = `${remaining} saved recipe${remaining !== 1 ? 's' : ''}`;
+      } catch(e) { alert(e.message); }
+    }
+
+    loadFavourites();
+  </script>
+</body>
+</html>

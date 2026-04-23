@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!--
+
+ratings.html - My Ratings Page
+Displays all recipes the current user has rated, showing:
+- Recipe image and name
+- Star rating (1-5 stars)
+- Written review (if provided)
+- Date the rating was submitted
+Users can view any rated recipe or remove their rating.
+Ratings are stored in the ratings SQLite table and retrieved
+via GET /api/ratings. The rating system also supports
+community average ratings (GET /api/ratings/:id/average)
+which could be used to improve recommendations in future
+through collaborative filtering.
+Requires: valid JWT token in sessionStorage
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Ratings – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .rating-card { background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;display:flex;gap:1rem;align-items:flex-start; }
+    .rating-img { width:80px;height:80px;border-radius:10px;object-fit:cover;flex-shrink:0; }
+    .rating-info { flex:1; }
+    .stars-display { color:#e8b84b;font-size:1.1rem;letter-spacing:2px; }
+    .stars-input { display:flex;gap:4px;margin:4px 0; }
+    .star-btn { background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--border);transition:color 0.1s;padding:0; }
+    .star-btn.active, .star-btn:hover { color:#e8b84b; }
+  </style>
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container" style="max-width:760px">
+    <div class="page-header">
+      <h1>My Ratings</h1>
+      <p>Recipes you've rated — your feedback helps improve recommendations</p>
+    </div>
+
+    <div id="alert-rate" class="alert"></div>
+    <div id="spinner" class="spinner"><div class="spinner-icon"></div>Loading ratings...</div>
+    <div id="ratings-list" style="display:flex;flex-direction:column;gap:12px"></div>
+    <div id="empty-ratings" class="empty-state" style="display:none">
+      <div class="icon">⭐</div>
+      <h3>No ratings yet</h3>
+      <p>Rate recipes from the recipe detail page after viewing them</p>
+      <a href="/search" class="btn btn-primary" style="margin-top:1rem">Find Recipes to Rate</a>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth(); initNav();
+
+    async function loadRatings() {
+      setLoading('spinner', true);
+      try {
+        const data = await API.get('/ratings');
+        setLoading('spinner', false);
+        const ratings = data.ratings || [];
+        if (ratings.length === 0) { document.getElementById('empty-ratings').style.display = 'block'; return; }
+        document.getElementById('ratings-list').innerHTML = ratings.map(r => `
+          <div class="rating-card">
+            <img src="${r.meal_thumb || ''}" alt="${r.meal_name}" class="rating-img" onclick="window.location.href='/recipe/${r.meal_id}'" style="cursor:pointer">
+            <div class="rating-info">
+              <div style="font-size:1rem;font-weight:600;margin-bottom:4px;cursor:pointer" onclick="window.location.href='/recipe/${r.meal_id}'">${r.meal_name}</div>
+              <div class="stars-display">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div>
+              ${r.review ? `<p style="font-size:0.85rem;color:var(--text2);margin:6px 0 0;font-style:italic">"${r.review}"</p>` : ''}
+              <div style="font-size:0.75rem;color:var(--text3);margin-top:6px">${new Date(r.rated_at).toLocaleDateString('en-GB')}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="window.location.href='/recipe/${r.meal_id}'">View</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteRating('${r.meal_id}', this)">Remove</button>
+            </div>
+          </div>`).join('');
+      } catch(e) { setLoading('spinner', false); showAlert('alert-rate', e.message); }
+    }
+
+    async function deleteRating(mealId, btn) {
+      try {
+        await API.delete(`/ratings/${mealId}`);
+        btn.closest('.rating-card').remove();
+        if (!document.querySelector('.rating-card')) document.getElementById('empty-ratings').style.display = 'block';
+      } catch(e) { alert(e.message); }
+    }
+
+    loadRatings();
+  </script>
+</body>
+</html>

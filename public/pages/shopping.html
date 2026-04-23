@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!--
+
+shopping.html - Shopping List Page
+A fully interactive shopping list with two methods of adding
+items:
+1. Manual entry - type an ingredient name and quantity
+2. Recipe import - search for a recipe and add ALL its
+   ingredients automatically with one click
+Items are grouped by their source recipe for clarity.
+Users can tick items as purchased (checked items shown at bottom with strikethrough), clear checked items, or clear the entire list.
+Data stored in the shopping_list SQLite table via the /api/shopping route endpoints.
+Requires: valid JWT token in sessionStorage
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping List – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .shop-item { display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;transition:all 0.2s; }
+    .shop-item.checked { opacity:0.5; }
+    .shop-item.checked .item-name { text-decoration: line-through; color: var(--text3); }
+    .shop-checkbox { width:20px;height:20px;accent-color:var(--accent);cursor:pointer;flex-shrink:0; }
+    .item-name { flex:1;font-size:0.95rem;font-weight:500; }
+    .item-qty { font-size:0.8rem;color:var(--text2); }
+    .item-source { font-size:0.75rem;color:var(--text3);background:var(--bg3);padding:2px 8px;border-radius:12px; }
+    .item-del { background:none;border:none;color:var(--text3);cursor:pointer;font-size:1rem;padding:0; }
+    .item-del:hover { color:var(--red); }
+    .source-group { margin-bottom:1.5rem; }
+    .source-label { font-size:0.8rem;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;padding:0 4px; }
+  </style>
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container" style="max-width:700px">
+    <div class="page-header">
+      <h1>Shopping List</h1>
+      <p>Your ingredients list — add manually or generate from a recipe</p>
+    </div>
+
+    <div id="alert-shop" class="alert"></div>
+
+    <!-- Add item + generate from recipe -->
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem">
+      <div style="display:flex;gap:10px;margin-bottom:1rem;flex-wrap:wrap">
+        <input type="text" id="ing-name" placeholder="Ingredient name" style="flex:2;min-width:140px">
+        <input type="text" id="ing-qty" placeholder="Quantity (e.g. 2 cups)" style="flex:1;min-width:100px">
+        <button class="btn btn-primary btn-sm" onclick="addItem()">+ Add</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:1rem">
+        <p style="font-size:0.85rem;color:var(--text2);margin-bottom:8px">Or add all ingredients from a recipe:</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="recipe-search" placeholder="Search recipe..." style="flex:1;min-width:160px">
+          <button class="btn btn-secondary btn-sm" onclick="searchRecipe()">Search</button>
+        </div>
+        <div id="recipe-results" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div style="display:flex;gap:8px;margin-bottom:1.5rem;flex-wrap:wrap">
+      <span id="item-count" style="font-size:0.85rem;color:var(--text2);align-self:center"></span>
+      <button class="btn btn-outline btn-sm" onclick="clearChecked()">✓ Clear checked</button>
+      <button class="btn btn-danger btn-sm" onclick="clearAll()">Clear all</button>
+    </div>
+
+    <div id="shop-list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="empty-shop" class="empty-state" style="display:none">
+      <div class="icon">🛒</div>
+      <h3>Your shopping list is empty</h3>
+      <p>Add ingredients manually or generate from a recipe</p>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth(); initNav();
+
+    async function loadList() {
+      try {
+        const data = await API.get('/shopping');
+        const items = data.items || [];
+        document.getElementById('item-count').textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+        if (items.length === 0) {
+          document.getElementById('shop-list').innerHTML = '';
+          document.getElementById('empty-shop').style.display = 'block';
+          return;
+        }
+        document.getElementById('empty-shop').style.display = 'none';
+
+        // Group by source meal
+        const groups = {};
+        items.forEach(item => {
+          const src = item.source_meal || 'Other';
+          if (!groups[src]) groups[src] = [];
+          groups[src].push(item);
+        });
+
+        document.getElementById('shop-list').innerHTML = Object.entries(groups).map(([src, its]) => `
+          <div class="source-group">
+            <div class="source-label">${src}</div>
+            ${its.map(item => `
+              <div class="shop-item ${item.checked ? 'checked' : ''}" id="item-${item.id}">
+                <input type="checkbox" class="shop-checkbox" ${item.checked ? 'checked' : ''} onchange="toggleItem(${item.id}, this)">
+                <span class="item-name">${item.ingredient}</span>
+                ${item.quantity ? `<span class="item-qty">${item.quantity}</span>` : ''}
+                <button class="item-del" onclick="deleteItem(${item.id})">Remove</button>
+              </div>`).join('')}
+          </div>`).join('');
+      } catch(e) { showAlert('alert-shop', e.message); }
+    }
+
+    async function addItem() {
+      const ingredient = document.getElementById('ing-name').value.trim();
+      const quantity = document.getElementById('ing-qty').value.trim();
+      if (!ingredient) return showAlert('alert-shop', 'Please enter an ingredient name.');
+      try {
+        await API.post('/shopping/item', { ingredient, quantity });
+        document.getElementById('ing-name').value = '';
+        document.getElementById('ing-qty').value = '';
+        loadList();
+      } catch(e) { showAlert('alert-shop', e.message); }
+    }
+
+    async function searchRecipe() {
+      const q = document.getElementById('recipe-search').value.trim();
+      if (!q) return;
+      try {
+        const data = await API.get(`/recipes/search?q=${encodeURIComponent(q)}`);
+        const meals = (data.meals || []).slice(0, 5);
+        document.getElementById('recipe-results').innerHTML = meals.map(m => `
+          <div style="display:flex;align-items:center;gap:10px;background:var(--bg3);border-radius:8px;padding:8px;cursor:pointer" onclick="addFromRecipe('${m.idMeal}','${m.strMeal.replace(/'/g,"\\'")}')">
+            <img src="${m.strMealThumb}" style="width:36px;height:36px;border-radius:6px;object-fit:cover">
+            <span style="flex:1;font-size:0.85rem">${m.strMeal}</span>
+            <button class="btn btn-secondary btn-sm">Add Ingredients</button>
+          </div>`).join('') || '<p style="color:var(--text2);font-size:0.85rem">No results</p>';
+      } catch(e) { showAlert('alert-shop', e.message); }
+    }
+
+    async function addFromRecipe(mealId, mealName) {
+      try {
+        const data = await API.post(`/shopping/from-recipe/${mealId}`, {});
+        showAlert('alert-shop', `✅ Added ${data.count} ingredients from ${mealName}!`, 'success');
+        document.getElementById('recipe-results').innerHTML = '';
+        document.getElementById('recipe-search').value = '';
+        loadList();
+      } catch(e) { showAlert('alert-shop', e.message); }
+    }
+
+    async function toggleItem(id, cb) {
+      try {
+        await API.put(`/shopping/${id}/toggle`, {});
+        document.getElementById(`item-${id}`).classList.toggle('checked', cb.checked);
+        document.getElementById(`item-${id}`).querySelector('.item-name').style.textDecoration = cb.checked ? 'line-through' : '';
+      } catch(e) {}
+    }
+
+    async function deleteItem(id) {
+      try { await API.delete(`/shopping/${id}`); loadList(); } catch(e) {}
+    }
+
+    async function clearChecked() {
+      try { await API.delete('/shopping/clear/checked'); loadList(); } catch(e) {}
+    }
+
+    async function clearAll() {
+      if (!confirm('Clear entire shopping list?')) return;
+      try { await API.delete('/shopping/clear/all'); loadList(); } catch(e) {}
+    }
+
+    document.getElementById('ing-name').addEventListener('keydown', e => { if(e.key==='Enter') addItem(); });
+    document.getElementById('recipe-search').addEventListener('keydown', e => { if(e.key==='Enter') searchRecipe(); });
+    loadList();
+  </script>
+</body>
+</html>

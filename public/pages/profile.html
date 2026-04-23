@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<!--
+
+profile.html - User Profile and Dietary Settings Page
+Allows users to view their account details and set:
+1. Dietary Preferences (vegetarian, vegan, gluten-free etc.)
+2. Food Allergies (dairy, nuts, eggs, shellfish etc.)
+These settings directly control the recommendation engine preferences filter recipe categories and allergies are used by the allergen elimination stage of the algorithm to ensure no unsafe recipes are ever shown to the user.
+Settings are saved via PUT /api/profile and take effect immediately on the next recommendation or search request.
+Requires: valid JWT token in sessionStorage
+
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container" style="max-width:760px">
+    <div class="page-header">
+      <h1>My Profile</h1>
+      <p>Set your dietary preferences and allergies to get personalised recommendations</p>
+    </div>
+
+    <div id="alert-profile" class="alert"></div>
+    <div id="spinner" class="spinner"><div class="spinner-icon"></div>Loading profile...</div>
+
+    <div id="profile-content" style="display:none">
+      <!-- Account info -->
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem">
+        <h3 style="font-size:1rem;margin-bottom:1rem">Account Details</h3>
+        <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+          <div><div style="font-size:0.8rem;color:var(--text2);margin-bottom:2px">Name</div><div id="profile-name" style="font-weight:500"></div></div>
+          <div><div style="font-size:0.8rem;color:var(--text2);margin-bottom:2px">Email</div><div id="profile-email" style="font-weight:500"></div></div>
+          <div><div style="font-size:0.8rem;color:var(--text2);margin-bottom:2px">Member since</div><div id="profile-date" style="font-weight:500"></div></div>
+        </div>
+      </div>
+
+      <!-- Dietary Preferences -->
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem">
+        <h3 style="font-size:1rem;margin-bottom:0.4rem">Dietary Preferences</h3>
+        <p style="font-size:0.85rem;color:var(--text2);margin-bottom:1rem">Select all that apply to you</p>
+        <div class="checkbox-grid" id="pref-grid"></div>
+      </div>
+
+      <!-- Allergies -->
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem">
+        <h3 style="font-size:1rem;margin-bottom:0.4rem">Food Allergies & Intolerances</h3>
+        <p style="font-size:0.85rem;color:var(--text2);margin-bottom:1rem">These will be strictly excluded from all recommendations</p>
+        <div class="checkbox-grid" id="allergy-grid"></div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="saveProfile()">Save Profile</button>
+      <div style="height:2rem"></div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    initNav();
+
+    const PREFERENCES = [
+      { value: 'vegetarian', label: 'Vegetarian' },
+      { value: 'vegan', label: 'Vegan' },
+      { value: 'gluten-free', label: 'Gluten Free' },
+      { value: 'dairy-free', label: 'Dairy Free' },
+      { value: 'halal', label: 'Halal' },
+      { value: 'healthy', label: 'Healthy' },
+    ];
+
+    const ALLERGIES = [
+      { value: 'dairy', label: 'Dairy' },
+      { value: 'gluten', label: 'Gluten/Wheat' },
+      { value: 'nuts', label: 'Tree Nuts' },
+      { value: 'peanuts', label: 'Peanuts' },
+      { value: 'eggs', label: 'Eggs' },
+      { value: 'soy', label: 'Soy' },
+      { value: 'shellfish', label: 'Shellfish' },
+      { value: 'fish', label: 'Fish' },
+    ];
+
+    function buildCheckboxes(containerId, items, selectedValues) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = items.map(item => `
+        <label class="checkbox-item ${selectedValues.includes(item.value) ? 'selected' : ''}">
+          <input type="checkbox" value="${item.value}" ${selectedValues.includes(item.value) ? 'checked' : ''}
+            onchange="this.closest('.checkbox-item').classList.toggle('selected', this.checked)">
+          ${item.label}
+        </label>`).join('');
+    }
+
+    function getChecked(containerId) {
+      return [...document.querySelectorAll(`#${containerId} input:checked`)].map(i => i.value);
+    }
+
+    async function loadProfile() {
+      setLoading('spinner', true);
+      try {
+        const data = await API.get('/profile');
+        setLoading('spinner', false);
+        document.getElementById('profile-content').style.display = 'block';
+
+        document.getElementById('profile-name').textContent = data.name || '-';
+        document.getElementById('profile-email').textContent = data.email || '-';
+        document.getElementById('profile-date').textContent = data.created_at
+          ? new Date(data.created_at).toLocaleDateString('en-GB', { year:'numeric', month:'long', day:'numeric' })
+          : '-';
+
+        buildCheckboxes('pref-grid', PREFERENCES, data.preferences || []);
+        buildCheckboxes('allergy-grid', ALLERGIES, data.allergies || []);
+      } catch(e) {
+        setLoading('spinner', false);
+        showAlert('alert-profile', 'Could not load profile: ' + e.message);
+        document.getElementById('profile-content').style.display = 'block';
+        // Still show empty checkboxes so user can set preferences
+        buildCheckboxes('pref-grid', PREFERENCES, []);
+        buildCheckboxes('allergy-grid', ALLERGIES, []);
+      }
+    }
+
+    async function saveProfile() {
+      const preferences = getChecked('pref-grid');
+      const allergies = getChecked('allergy-grid');
+      try {
+        await API.put('/profile', { preferences, allergies });
+        showAlert('alert-profile', '✅ Profile saved! Your recommendations will now reflect your preferences.', 'success');
+      } catch(e) {
+        showAlert('alert-profile', e.message);
+      }
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

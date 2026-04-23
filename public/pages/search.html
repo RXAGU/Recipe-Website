@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--
+
+search.html - Recipe Search Page
+Allows users to search for recipes in two ways:
+1. Keyword search - search by recipe name or ingredient
+2. Category browse - browse recipes by meal category
+All results are automatically filtered through the user's allergen profile before being displayed, so users will never see recipes containing their declared allergens.
+Requires: valid JWT token in sessionStorage
+
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search – RecipeRecommendo</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+      <nav>
+    <div class="nav-logo">🍽️ RecipeRecommendo</div>
+    <div class="nav-links">
+      <a href="/dashboard">Home</a>
+      <a href="/search">Search</a>
+      <a href="/mealplan">Meal Plan</a>
+      <a href="/nutrition">Nutrition</a>
+      <a href="/shopping">Shopping</a>
+      <a href="/favourites">❤️ Favourites</a>
+      <a href="/ratings">Ratings</a>
+      <a href="/profile">Profile</a>
+    </div>
+    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h1>Search Recipes</h1>
+      <p>Search by name or browse by category — all results are filtered to your dietary profile</p>
+    </div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:2rem;">
+      <div style="display:flex;gap:10px;margin-bottom:1rem;">
+        <input type="text" id="search-input" placeholder="Search for a recipe (e.g. pasta, chicken curry...)" style="flex:1" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" onclick="doSearch()">Search</button>
+      </div>
+      <div>
+        <p style="font-size:0.85rem;color:var(--text2);margin-bottom:8px">Or browse by category:</p>
+        <div id="cat-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      </div>
+    </div>
+
+    <div id="alert-search" class="alert"></div>
+    <div id="spinner" class="spinner"><div class="spinner-icon"></div>Searching recipes...</div>
+    <div id="results-title" style="display:none;margin-bottom:1rem;color:var(--text2);font-size:0.9rem"></div>
+    <div id="results-grid" class="recipe-grid"></div>
+    <div id="empty" class="empty-state" style="display:none">
+      <div class="icon">🔍</div>
+      <h3>No recipes found</h3>
+      <p>Try a different search term, or some results may have been filtered due to your allergy profile</p>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    initNav();
+
+    async function loadCategories() {
+      try {
+        const data = await fetch('/api/recipes/categories').then(r => r.json());
+        if (!data.categories) return;
+        document.getElementById('cat-list').innerHTML = data.categories.slice(0, 14).map(c =>
+          `<button class="btn btn-outline btn-sm" onclick="searchByCategory('${c.strCategory}')">${c.strCategory}</button>`
+        ).join('');
+      } catch(e) {}
+    }
+
+    async function doSearch() {
+      const q = document.getElementById('search-input').value.trim();
+      if (!q) return showAlert('alert-search', 'Please enter a search term.');
+      await fetchResults(`/recipes/search?q=${encodeURIComponent(q)}`, `Results for "${q}"`);
+    }
+
+    async function searchByCategory(cat) {
+      document.getElementById('search-input').value = '';
+      await fetchResults(`/recipes/category/${encodeURIComponent(cat)}`, `${cat} recipes`);
+    }
+
+    async function fetchResults(path, title) {
+      setLoading('spinner', true);
+      document.getElementById('results-grid').innerHTML = '';
+      document.getElementById('empty').style.display = 'none';
+      document.getElementById('results-title').style.display = 'none';
+
+      try {
+        const data = await API.get(path);
+        setLoading('spinner', false);
+        const meals = data.meals || [];
+
+        document.getElementById('results-title').textContent = `${meals.length} ${title}`;
+        document.getElementById('results-title').style.display = 'block';
+
+        if (meals.length === 0) { document.getElementById('empty').style.display = 'block'; return; }
+        document.getElementById('results-grid').innerHTML = meals.map(m => recipeCard(m)).join('');
+      } catch(e) {
+        setLoading('spinner', false);
+        showAlert('alert-search', e.message);
+      }
+    }
+
+    loadCategories();
+  </script>
+</body>
+</html>
