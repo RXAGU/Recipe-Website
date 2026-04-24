@@ -22,38 +22,138 @@ Requires: valid JWT token in sessionStorage
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Recipe – RecipeRecommendo</title>
   <link rel="stylesheet" href="/css/style.css">
+
   <style>
-    .star-btn{background:none;border:none;font-size:1.6rem;cursor:pointer;color:var(--border);transition:color 0.1s;padding:0;}
-    .star-btn:hover{color:#e8b84b;}
-  </style>
-  <style>
-    .stars-input { display:flex;gap:4px;margin:4px 0; }
-    .star-btn { background:none;border:none;font-size:1.6rem;cursor:pointer;color:var(--border);transition:color 0.1s;padding:0; }
-    .star-btn:hover { color:#e8b84b; }
-  </style>
-  <style>
-    .recipe-hero { display:grid; grid-template-columns:1fr 1fr; gap:2rem; margin-bottom:2.5rem; }
-    .recipe-hero img { width:100%; border-radius:var(--radius); object-fit:cover; max-height:400px; }
-    .recipe-info { display:flex; flex-direction:column; gap:1rem; }
-    .recipe-title { font-size:2rem; line-height:1.2; }
-    .recipe-tags { display:flex; gap:8px; flex-wrap:wrap; }
-    .recipe-actions { display:flex; gap:10px; margin-top:auto; }
-    .ingredients-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; }
-    .ingredient-item {
-      background:var(--bg3); border:1px solid var(--border); border-radius:10px;
-      padding:10px 14px; font-size:0.9rem; display:flex; align-items:center; gap:8px;
+    .recipe-hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 2.5rem;
     }
-    .ingredient-item .dot { width:6px; height:6px; background:var(--accent); border-radius:50%; flex-shrink:0; }
-    .steps { display:flex; flex-direction:column; gap:1rem; }
-    .step { display:flex; gap:1rem; }
-    .step-num { width:32px; height:32px; background:var(--accent); color:#0f0f0f; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem; flex-shrink:0; }
-    .step-text { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; flex:1; font-size:0.9rem; line-height:1.6; }
-    @media(max-width:768px) { .recipe-hero { grid-template-columns:1fr; } }
+
+    .recipe-hero img {
+      width: 100%;
+      border-radius: var(--radius);
+      object-fit: cover;
+      max-height: 400px;
+    }
+
+    .recipe-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .recipe-title {
+      font-size: 2rem;
+      line-height: 1.2;
+    }
+
+    .recipe-tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .recipe-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: auto;
+      flex-wrap: wrap;
+    }
+
+    .ingredients-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+    }
+
+    .ingredient-item {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ingredient-item .dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .step {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .step-num {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      color: #0f0f0f;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .step-text {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      flex: 1;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    .stars-input {
+      display: flex;
+      gap: 4px;
+      margin: 8px 0;
+    }
+
+    .star-btn {
+      background: none;
+      border: none;
+      font-size: 1.6rem;
+      cursor: pointer;
+      color: var(--border);
+      transition: color 0.1s;
+      padding: 0;
+    }
+
+    .star-btn:hover {
+      color: #e8b84b;
+    }
+
+    @media(max-width:768px) {
+      .recipe-hero {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
+
 <body>
-      <nav>
+  <nav>
     <div class="nav-logo">🍽️ RecipeRecommendo</div>
+
     <div class="nav-links">
       <a href="/dashboard">Home</a>
       <a href="/search">Search</a>
@@ -64,75 +164,86 @@ Requires: valid JWT token in sessionStorage
       <a href="/ratings">Ratings</a>
       <a href="/profile">Profile</a>
     </div>
-    <div class="nav-user">Hi, <span id="nav-user-name"></span><button class="btn-logout" id="btn-logout">Logout</button></div>
+
+    <div class="nav-user">
+      Hi, <span id="nav-user-name"></span>
+      <button class="btn-logout" id="btn-logout">Logout</button>
+    </div>
   </nav>
 
   <div class="container" style="padding-top:2rem;padding-bottom:3rem">
-    <button class="btn btn-outline btn-sm" onclick="history.back()" style="margin-bottom:1.5rem">← Back</button>
+    <button class="btn btn-outline btn-sm" onclick="history.back()" style="margin-bottom:1.5rem">
+      ← Back
+    </button>
 
-    <div id="spinner" class="spinner"><div class="spinner-icon"></div>Loading recipe...</div>
+    <div id="spinner" class="spinner">
+      <div class="spinner-icon"></div>Loading recipe...
+    </div>
+
     <div id="content" style="display:none">
       <div class="recipe-hero">
         <img id="meal-img" src="" alt="">
+
         <div class="recipe-info">
           <div>
             <div class="recipe-tags" id="meal-tags"></div>
             <h1 class="recipe-title" id="meal-title"></h1>
           </div>
+
           <p id="meal-area" style="color:var(--text2);font-size:0.9rem"></p>
+
           <div id="meal-youtube" style="display:none">
-            <a id="yt-link" href="" target="_blank" class="btn btn-outline btn-sm">▶ Watch on YouTube</a>
+            <a id="yt-link" href="" target="_blank" class="btn btn-outline btn-sm">
+              ▶ Watch on YouTube
+            </a>
           </div>
+
           <div class="recipe-actions">
-            <button class="btn btn-primary" id="fav-btn" onclick="toggleFavDetail()">❤ Save to Favourites</button>
-            <button class="btn btn-secondary btn-sm" onclick="addToShopping()">🛒 Shopping List</button>
-            <button class="btn btn-secondary btn-sm" onclick="logNutrition()">📊 Log Nutrition</button>
-            <button class="btn btn-secondary btn-sm" onclick="addToShopping()">🛒 Add to Shopping List</button>
-            <button class="btn btn-secondary btn-sm" onclick="logNutrition()">📊 Log Nutrition</button>
-            <a href="" id="source-link" class="btn btn-secondary btn-sm" target="_blank" style="display:none">View Source</a>
+            <button class="btn btn-primary" id="fav-btn" onclick="toggleFavDetail()">
+              ❤ Save to Favourites
+            </button>
+
+            <button class="btn btn-secondary btn-sm" onclick="addToShopping()">
+              🛒 Add to Shopping List
+            </button>
+
+            <button class="btn btn-secondary btn-sm" onclick="logNutrition()">
+              📊 Log Nutrition
+            </button>
+
+            <a href="" id="source-link" class="btn btn-secondary btn-sm" target="_blank" style="display:none">
+              View Source
+            </a>
           </div>
         </div>
       </div>
 
-      <div class="section" id="rating-section" style="display:none">
-      <div class="section-title">Rate This Recipe</div>
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
-        <p style="font-size:0.9rem;color:var(--text2);margin-bottom:1rem">How would you rate this recipe?</p>
-        <div class="stars-input" id="star-input"></div>
-        <div class="input-group" style="margin-top:1rem"><label>Review (optional)</label><input type="text" id="review-input" placeholder="What did you think?"></div>
-        <button class="btn btn-primary btn-sm" onclick="submitRating()">Save Rating</button>
-        <div id="current-rating" style="margin-top:0.5rem;font-size:0.85rem;color:var(--text2)"></div>
-      </div>
-    </div>
-
-    <div class="section">
+      <div class="section">
         <div class="section-title">Ingredients</div>
         <div class="ingredients-grid" id="ingredients-list"></div>
       </div>
 
-      <div class="section" id="rating-section" style="display:none">
-      <div class="section-title">Rate This Recipe</div>
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
-        <p style="font-size:0.9rem;color:var(--text2);margin-bottom:1rem">How would you rate this recipe?</p>
-        <div class="stars-input" id="star-input"></div>
-        <div class="input-group" style="margin-top:1rem"><label>Review (optional)</label><input type="text" id="review-input" placeholder="What did you think?"></div>
-        <button class="btn btn-primary btn-sm" onclick="submitRating()">Save Rating</button>
-        <div id="current-rating" style="margin-top:0.5rem;font-size:0.85rem;color:var(--text2)"></div>
-      </div>
-    </div>
+      <div class="section" id="rating-section">
+        <div class="section-title">Rate This Recipe</div>
 
-    <div class="section" id="rating-section">
-      <div class="section-title">Rate This Recipe</div>
-      <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
-        <p style="font-size:0.9rem;color:var(--text2);margin-bottom:0.5rem">How would you rate this recipe?</p>
-        <div id="star-input" style="display:flex;gap:4px;margin:8px 0"></div>
-        <input type="text" id="review-input" placeholder="Write a review (optional)" style="margin:8px 0">
-        <button class="btn btn-primary btn-sm" onclick="submitRating()">Save Rating</button>
-        <div id="current-rating" style="margin-top:0.5rem;font-size:0.85rem;color:var(--accent)"></div>
-      </div>
-    </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem">
+          <p style="font-size:0.9rem;color:var(--text2);margin-bottom:0.5rem">
+            How would you rate this recipe?
+          </p>
 
-    <div class="section">
+          <div class="stars-input" id="star-input"></div>
+
+          <input id="rating-input" type="number" min="1" max="5" placeholder="Or type 1–5" style="margin:8px 0">
+
+          <input type="text" id="review-input" placeholder="Write a review (optional)" style="margin:8px 0">
+
+          <button class="btn btn-primary btn-sm" onclick="submitRating()">Save Rating</button>
+
+          <div id="current-rating" style="margin-top:0.5rem;font-size:0.85rem;color:var(--accent)"></div>
+        </div>
+      </div>
+
+      <div class="section">
         <div class="section-title">Instructions</div>
         <div class="steps" id="steps-list"></div>
       </div>
@@ -140,134 +251,218 @@ Requires: valid JWT token in sessionStorage
   </div>
 
   <script src="/js/app.js"></script>
+
   <script>
     requireAuth();
     initNav();
 
     const mealId = window.location.pathname.split('/').pop();
+
     let currentMeal = null;
     let isFav = false;
+    let selectedRating = 0;
 
     async function loadRecipe() {
       setLoading('spinner', true);
+
       try {
         const data = await API.get(`/recipes/${mealId}`);
+
         setLoading('spinner', false);
         document.getElementById('content').style.display = 'block';
+
         const meal = data.meal;
         currentMeal = meal;
         isFav = data.isFavourite;
 
         document.title = `${meal.strMeal} – RecipeRecommendo`;
+
         document.getElementById('meal-img').src = meal.strMealThumb;
         document.getElementById('meal-img').alt = meal.strMeal;
         document.getElementById('meal-title').textContent = meal.strMeal;
         document.getElementById('meal-area').textContent = meal.strArea ? `🌍 ${meal.strArea} cuisine` : '';
 
         const tags = [];
-        if (meal.strCategory) tags.push(`<span class="tag accent">${meal.strCategory}</span>`);
-        if (meal.strTags) meal.strTags.split(',').forEach(t => t.trim() && tags.push(`<span class="tag">${t.trim()}</span>`));
+
+        if (meal.strCategory) {
+          tags.push(`<span class="tag accent">${meal.strCategory}</span>`);
+        }
+
+        if (meal.strTags) {
+          meal.strTags.split(',').forEach(t => {
+            if (t.trim()) tags.push(`<span class="tag">${t.trim()}</span>`);
+          });
+        }
+
         document.getElementById('meal-tags').innerHTML = tags.join('');
 
         if (meal.strYoutube) {
           document.getElementById('meal-youtube').style.display = 'block';
           document.getElementById('yt-link').href = meal.strYoutube;
         }
+
         if (meal.strSource) {
           document.getElementById('source-link').style.display = 'inline-flex';
           document.getElementById('source-link').href = meal.strSource;
         }
 
-        // Ingredients
         document.getElementById('ingredients-list').innerHTML = meal.ingredientsList.map(i =>
-          `<div class="ingredient-item"><div class="dot"></div><span><strong>${i.measure}</strong> ${i.name}</span></div>`
+          `<div class="ingredient-item">
+            <div class="dot"></div>
+            <span><strong>${i.measure}</strong> ${i.name}</span>
+          </div>`
         ).join('');
 
-        // Instructions
-        const steps = meal.strInstructions.split(/\r?\n/).filter(s => s.trim());
+        const steps = meal.strInstructions
+          .split(/\r?\n/)
+          .filter(s => s.trim());
+
         document.getElementById('steps-list').innerHTML = steps.map((s, i) =>
-          `<div class="step"><div class="step-num">${i+1}</div><div class="step-text">${s}</div></div>`
+          `<div class="step">
+            <div class="step-num">${i + 1}</div>
+            <div class="step-text">${s}</div>
+          </div>`
         ).join('');
 
-        // Fav button
         updateFavBtn();
-      } catch(e) {
+
+      } catch (e) {
         setLoading('spinner', false);
-        document.getElementById('content').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+        document.getElementById('content').innerHTML =
+          `<p style="color:var(--red)">${e.message}</p>`;
         document.getElementById('content').style.display = 'block';
       }
     }
 
     function updateFavBtn() {
       const btn = document.getElementById('fav-btn');
+
       btn.textContent = isFav ? '💔 Remove from Favourites' : '❤ Save to Favourites';
       btn.className = isFav ? 'btn btn-danger' : 'btn btn-primary';
     }
 
     async function toggleFavDetail() {
       if (!currentMeal) return;
+
       try {
         if (isFav) {
           await API.delete(`/favourites/${mealId}`);
           isFav = false;
         } else {
-          await API.post(`/favourites/${mealId}`, { mealName: currentMeal.strMeal, mealThumb: currentMeal.strMealThumb, mealCategory: currentMeal.strCategory });
+          await API.post(`/favourites/${mealId}`, {
+            mealName: currentMeal.strMeal,
+            mealThumb: currentMeal.strMealThumb,
+            mealCategory: currentMeal.strCategory
+          });
           isFav = true;
         }
+
         updateFavBtn();
-      } catch(e) { alert(e.message); }
+
+      } catch (e) {
+        alert(e.message);
+      }
     }
-
-
-    let selectedRating = 0;
 
     function buildStars() {
-      const c = document.getElementById('star-input');
-      c.innerHTML = [1,2,3,4,5].map(i =>
-        `<button class="star-btn" data-val="${i}" onclick="selectStar(${i})">★</button>`).join('');
+      const container = document.getElementById('star-input');
+
+      container.innerHTML = [1, 2, 3, 4, 5].map(i =>
+        `<button class="star-btn" data-val="${i}" onclick="selectStar(${i})">★</button>`
+      ).join('');
     }
 
-    function selectStar(val) {
-      selectedRating = val;
-      document.querySelectorAll('.star-btn').forEach(b => {
-        b.style.color = parseInt(b.dataset.val) <= val ? '#e8b84b' : 'var(--border)';
+    function selectStar(value) {
+      selectedRating = value;
+
+      const ratingInput = document.getElementById('rating-input');
+      if (ratingInput) ratingInput.value = value;
+
+      document.querySelectorAll('.star-btn').forEach(button => {
+        button.style.color =
+          parseInt(button.dataset.val) <= value ? '#e8b84b' : 'var(--border)';
       });
     }
 
     async function loadRating() {
       try {
         const data = await API.get(`/ratings/${mealId}`);
+
         if (data.rating) {
           selectedRating = data.rating.rating;
+
+          document.getElementById('rating-input').value = data.rating.rating;
           document.getElementById('review-input').value = data.rating.review || '';
-          document.getElementById('current-rating').textContent = `Your saved rating: ${'★'.repeat(data.rating.rating)}`;
+          document.getElementById('current-rating').textContent =
+            `Your saved rating: ${'★'.repeat(data.rating.rating)}`;
+
           selectStar(data.rating.rating);
         }
-      } catch(e) {}
+
+      } catch (e) {
+        // No saved rating yet
+      }
     }
 
     async function submitRating() {
-      if (!selectedRating) return alert('Please select a star rating first!');
+      const typedRating = parseInt(document.getElementById('rating-input').value);
+      const rating = selectedRating || typedRating;
+
+      if (!rating || rating < 1 || rating > 5) {
+        alert('Please enter or select a rating between 1 and 5');
+        return;
+      }
+
+      if (!currentMeal) {
+        alert('Recipe is still loading. Please try again.');
+        return;
+      }
+
       const review = document.getElementById('review-input').value;
+
       try {
-        await API.post(`/ratings/${mealId}`, { rating: selectedRating, review, mealName: currentMeal.strMeal, mealThumb: currentMeal.strMealThumb });
-        document.getElementById('current-rating').textContent = `✅ Rating saved: ${'★'.repeat(selectedRating)}`;
-      } catch(e) { alert(e.message); }
+        await API.post(`/ratings/${mealId}`, {
+          rating,
+          review,
+          mealName: currentMeal.strMeal,
+          mealThumb: currentMeal.strMealThumb
+        });
+
+        selectedRating = rating;
+        selectStar(rating);
+
+        document.getElementById('current-rating').textContent =
+          `✅ Rating saved: ${'★'.repeat(rating)}`;
+
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
     async function addToShopping() {
       try {
         const data = await API.post(`/shopping/from-recipe/${mealId}`, {});
         alert(`✅ Added ${data.count} ingredients to your shopping list!`);
-      } catch(e) { alert(e.message); }
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
     async function logNutrition() {
       if (!currentMeal) return;
+
       try {
-        await API.post('/nutrition', { mealId, mealName: currentMeal.strMeal, category: currentMeal.strCategory });
+        await API.post('/nutrition', {
+          mealId,
+          mealName: currentMeal.strMeal,
+          category: currentMeal.strCategory
+        });
+
         alert(`✅ ${currentMeal.strMeal} logged to nutrition tracker!`);
-      } catch(e) { alert(e.message); }
+
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
     buildStars();
